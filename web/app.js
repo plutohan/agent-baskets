@@ -171,11 +171,33 @@ async function price(b) {
 
 // ---------- trade ----------
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+let stepSeq = 0;
 function step(text, status) {
+  const id = "step-" + (++stepSeq);
   const li = document.createElement("li");
+  li.id = id;
   li.innerHTML = `<span>${esc(text)}</span><span class="st">${esc(status)}</span>`;
   $("steps").appendChild(li);
-  return (s, cls) => { li.querySelector(".st").textContent = s; if (cls) li.querySelector(".st").className = "st " + cls; };
+  return (s, cls) => { const st = document.querySelector(`#${id} .st`); if (!st) return; st.textContent = s; if (cls) st.className = "st " + cls; };
+}
+// After a send, watch the transaction without blocking the next step. onFail runs if it failed on chain.
+async function watch(signature, set, label, onFail) {
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    try {
+      const st = (await rpc(RPC_MAIN, "getSignatureStatuses", [[signature]])).value[0];
+      if (st?.err) { set(label + ": failed on chain", "down"); onFail?.(); return; }
+      if (st?.confirmationStatus === "confirmed" || st?.confirmationStatus === "finalized") { set(label + ": confirmed", "up"); return; }
+    } catch { /* keep waiting */ }
+  }
+  set(label + ": not confirmed after a minute, check your wallet", "down");
+}
+function removeFromPosition(id, item) {
+  const pos = getPosition(id), i = pos.findIndex((p) => p.mint === item.mint);
+  if (i < 0) return;
+  const left = BigInt(pos[i].amountRaw) - BigInt(item.amountRaw);
+  if (left > 0n) pos[i].amountRaw = left.toString(); else pos.splice(i, 1);
+  localStorage.setItem(posKey(id), JSON.stringify(pos));
 }
 async function usdcBalance(wallet) {
   const r = await rpc(RPC_MAIN, "getTokenAccountsByOwner", [wallet, { mint: USDC }, { encoding: "jsonParsed" }]);
@@ -196,8 +218,10 @@ async function buy(b, p) {
       set("approve in your wallet…");
       try {
         const { signature } = await prov.signAndSendTransaction(solanaWeb3.VersionedTransaction.deserialize(b64(s.transaction)));
-        addToPosition(b.id, { symbol: t.symbol, mint: t.mint, amountRaw: s.outAmount });
+        const item = { symbol: t.symbol, mint: t.mint, amountRaw: s.outAmount };
+        addToPosition(b.id, item);
         set("sent " + short(signature), "up");
+        watch(signature, set, "sent " + short(signature), () => removeFromPosition(b.id, item));
       } catch (e) { set("not sent: " + (e.message || "rejected"), "down"); }
     }
     alertLine("Done. The position is saved in this browser so it can be sold back later.", false);
@@ -219,6 +243,7 @@ async function sell(b) {
       try {
         const { signature } = await prov.signAndSendTransaction(solanaWeb3.VersionedTransaction.deserialize(b64(s.transaction)));
         set(`sent ${short(signature)}, about ${usd(s.receiveUsd, 2)}`, "up");
+        watch(signature, set, `sent ${short(signature)}, about ${usd(s.receiveUsd, 2)}`, () => addToPosition(b.id, item));
       } catch (e) { set("not sent: " + (e.message || "rejected"), "down"); left.push(item); }
     }
     localStorage.setItem(posKey(b.id), JSON.stringify(left));

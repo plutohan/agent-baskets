@@ -7,7 +7,8 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "web": "node server.mjs",
-    "mcp": "node mcp/server.mjs"
+    "mcp": "node mcp/server.mjs",
+    "build:static": "rm -rf public && mkdir -p public/vendor && cp -R web/. public/ && cp -R lib public/lib && cp node_modules/@solana/web3.js/lib/index.iife.min.js public/vendor/web3.js"
   },
   "engines": {
     "node": ">=20"

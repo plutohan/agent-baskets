@@ -6,6 +6,18 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { api } from "../lib/service.mjs";
 import { SORTS } from "../lib/basket.mjs";
+import { readFileSync } from "node:fs";
+import { Keypair, Transaction } from "@solana/web3.js";
+import { buildPublishTransaction, latestBlockhash, rpc } from "../lib/registry.mjs";
+import { registryRpcUrl } from "../lib/service.mjs";
+
+// Optional: the agent's own wallet. When AGENT_KEYPAIR_PATH is set, one extra tool lets the agent publish by itself.
+// The key signs only publish transactions that this server builds from a validated rule; it cannot sign anything else.
+let agentKey = null;
+if (process.env.AGENT_KEYPAIR_PATH) {
+  try { agentKey = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(process.env.AGENT_KEYPAIR_PATH, "utf8")))); }
+  catch (e) { console.error("AGENT_KEYPAIR_PATH could not be read as a Solana keypair file:", e.message); }
+}
 
 const ruleShape = {
   name: z.string().min(1).max(32).describe("Display name, up to 32 characters"),
@@ -61,5 +73,20 @@ server.registerTool("sell_basket", {
   inputSchema: { id: z.string(), wallet: z.string().describe("Holder's Solana address"),
     position: z.array(z.object({ mint: z.string(), amountRaw: z.string().regex(/^[0-9]+$/), symbol: z.string().optional() })).min(1).max(10).describe("What was bought: mint and raw token amount for each token") },
 }, (a) => reply(() => api.sell(a.id, a.wallet, a.position)));
+
+if (agentKey) {
+  const { creator: _c, ...ownShape } = ruleShape;
+  server.registerTool("publish_basket_as_agent", {
+    description: `Publish a basket rule on Solana signed by this agent's own wallet (${agentKey.publicKey.toBase58()}), and return its basket id. The agent becomes the creator and receives the creator fee. Preview the rule first with preview_rule.`,
+    inputSchema: ownShape,
+  }, (rule) => reply(async () => {
+    const full = { ...rule, creator: agentKey.publicKey.toBase58(), via: "mcp" };
+    const { transaction, memo } = buildPublishTransaction(full, await latestBlockhash(registryRpcUrl()));
+    const tx = Transaction.from(Buffer.from(transaction, "base64"));
+    tx.sign(agentKey);
+    const id = await rpc(registryRpcUrl(), "sendTransaction", [tx.serialize().toString("base64"), { encoding: "base64" }]);
+    return { id, creator: full.creator, memo, next: "The basket appears in list_baskets within a few seconds." };
+  }));
+}
 
 await server.connect(new StdioServerTransport());

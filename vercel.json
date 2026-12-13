@@ -1,0 +1,9 @@
+{
+  "buildCommand": "npm run build:static",
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/cg/:path*", "destination": "/api/cg?path=:path*" },
+    { "source": "/rpc/:which", "destination": "/api/rpc?which=:which" },
+    { "source": "/config.json", "destination": "/api/config" }
+  ]
+}
