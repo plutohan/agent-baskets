@@ -37,7 +37,7 @@ server.registerTool("list_baskets", {
 }, () => reply(() => api.listBaskets()));
 
 server.registerTool("preview_basket", {
-  description: "For a published basket: the tokens it holds right now (resolved from live CoinGecko data) and what it really costs to buy and sell straight back at several sizes (live Jupiter quotes), plus the largest size that stays under a loss limit. Takes about 5 seconds per token.",
+  description: "For a published basket: the tokens it holds right now (resolved from live CoinGecko data) and what it really costs to buy and sell straight back at several sizes (live Jupiter quotes, creator fee included), plus the largest size that stays under a loss limit. Takes about 5 seconds per token.",
   inputSchema: { id: z.string().describe("Basket id from list_baskets"), ...sizing },
 }, (a) => reply(() => api.previewBasket(a.id, opts(a))));
 
@@ -57,8 +57,9 @@ server.registerTool("buy_basket", {
 }, (a) => reply(() => api.buy(a.id, a.wallet, a.usd)));
 
 server.registerTool("sell_basket", {
-  description: "Build unsigned Jupiter swap transactions that sell everything the wallet holds of a basket's current tokens back to USDC.",
-  inputSchema: { id: z.string(), wallet: z.string().describe("Holder's Solana address") },
-}, (a) => reply(() => api.sell(a.id, a.wallet)));
+  description: "Build unsigned Jupiter swap transactions that sell a position bought through a basket back to USDC. Pass the position returned by buy_basket (or the amounts actually received). Only those amounts are sold, capped at what the wallet holds; other holdings are never touched.",
+  inputSchema: { id: z.string(), wallet: z.string().describe("Holder's Solana address"),
+    position: z.array(z.object({ mint: z.string(), amountRaw: z.string().regex(/^[0-9]+$/), symbol: z.string().optional() })).min(1).max(10).describe("What was bought: mint and raw token amount for each token") },
+}, (a) => reply(() => api.sell(a.id, a.wallet, a.position)));
 
 await server.connect(new StdioServerTransport());

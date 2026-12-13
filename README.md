@@ -6,7 +6,7 @@ Token baskets on Solana that **anyone can create and anyone can copy**, where "a
 - Publishing is **one signed Solana memo**. There is no custom program, no vault and no basket token. The chain records who published which rule and when.
 - Investing is **copying**: you buy the basket's current tokens from your own wallet through Jupiter and hold them yourself. The creator earns a Jupiter platform fee on each copy trade.
 - Agents use the same baskets through an **MCP server**. It never holds a key: publishing and trading return unsigned transactions for the agent's own wallet.
-- Every basket is priced at what you can **really sell for**: the loss on buying and selling straight back at your size, and the largest size that stays under a loss limit.
+- Every basket is priced at what you can **really sell for**: the loss on buying and selling straight back at your size, creator fee included, and the largest size that stays under a loss limit.
 
 Status: 2026-12-13, engine, registry, copy transactions and MCP server work and are tested as listed below. There is no web app yet and nothing has been published on mainnet yet.
 
@@ -18,7 +18,8 @@ Node 20 or newer.
 npm install
 npm test                                   # rule logic, no network
 node scripts/measure.mjs pump-fun data/m.json   # live: cost by size for a 10-token basket (about 2 minutes)
-node scripts/simulate-copy.mjs pump-fun 60      # live: builds real buy transactions and SIMULATES them on mainnet; nothing is signed or sent
+node scripts/simulate-copy.mjs pump-fun 60      # live: builds real publish, buy and sell transactions and SIMULATES them on mainnet; nothing is signed or sent
+node scripts/measure-tail.mjs pump-fun 150 250 5 # live: checks the size limit on small tokens against direct quotes
 ```
 
 With a local validator (`solana-test-validator`) running:
@@ -36,7 +37,7 @@ claude mcp add agent-baskets -- node /absolute/path/to/mcp/server.mjs
 
 Tools: `list_baskets`, `preview_basket`, `preview_rule`, `publish_basket`, `buy_basket`, `sell_basket`.
 
-Environment (see `.env.example`): `SOLANA_RPC_URL` (default: public mainnet), `COINGECKO_DEMO_API_KEY` (optional; sent as a header, never logged).
+Environment (see `.env.example`): `SOLANA_RPC_URL` (trading, default: public mainnet), `REGISTRY_RPC_URL` (where baskets are published and listed, default: same as trading), `COINGECKO_DEMO_API_KEY` (optional; sent as a header, never logged).
 
 ## How CoinGecko API is used
 
@@ -58,18 +59,22 @@ Data provided by [CoinGecko](https://www.coingecko.com).
 
 | Check | Result |
 |---|---|
-| `npm test` | 6 tests pass |
+| `npm test` | 7 tests pass |
 | Publish and list on a local validator | 2 baskets listed newest first; a transaction signed by the wrong key is refused; a basket naming someone else as creator is not listed |
-| Mainnet simulation of a 3-token buy ($20 each) | all 3 swaps succeed in simulation; the creator's account gains exactly 0.5% of each spend |
-| MCP end to end (local validator for the registry, live CoinGecko and Jupiter) | preview in 17 s, publish, list and preview by id work; an invalid rule is rejected |
+| Mainnet simulation (`simulate-copy.mjs`) | the publish transaction, a 3-token buy ($20 each) and the sale of one position all succeed in simulation; the creator's account gains exactly 0.5% of each buy and 0.50% of the sale proceeds; the sale takes only the position (2.2 billion raw units from a wallet holding 2,379 billion) |
+| Size limit on small tokens (pump.fun ranks 150 to 250, 5 tokens) | the straight line is within 0.18 percentage points of direct quotes; the 3% limit ($787 total) quoted directly gives 3.06%, the 5% limit ($2,246) gives 5.09% |
+| MCP end to end (local validator for the registry, live CoinGecko and Jupiter) | preview in 16 s, publish, list and preview by id work; an invalid rule is rejected |
 
-Not checked yet: a signed transaction on mainnet (publish or swap), the sell path, categories other than `pump-fun`.
+The simulations use public exchange wallets as stand-ins for the buyer, the holder and the creator, with signature checks off. Nothing was signed or sent.
+
+Not checked yet: a signed transaction on mainnet, categories other than `pump-fun`, a creator without a USDC account on the buy path.
 
 ## Limits
 
 - Quotes are estimates at one moment, not executed trades. Buying several tokens takes several transactions; prices can move between them.
 - Quotes come from Jupiter's `lite-api` `/swap/v1`. "Cannot be sold" means not routable there at that moment.
-- A rule resolves to today's members. Holding a basket does not rebalance by itself: you sell and buy again.
+- A rule resolves to today's members. Holding a basket does not rebalance by itself: you sell your position and buy again.
+- Selling takes a position (the mints and amounts you bought), so other holdings of the same tokens are never sold.
 - Copying a basket is buying volatile tokens. Nothing here is advice, and the creator fee is paid on every copy trade.
 - The creator fee applies only when the creator already has a USDC account; otherwise copies carry no fee.
 

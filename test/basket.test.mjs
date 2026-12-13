@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateRule, encodeRule, decodeRule, selectCandidates, fitLine, basketCost, maxSizeForCost, resolve } from "../lib/basket.mjs";
+import { Keypair } from "@solana/web3.js";
+import { validateRule, encodeRule, decodeRule, selectCandidates, fitLine, basketCost, maxSizeForCost, totalLoss, marketCapForTotal, resolve } from "../lib/basket.mjs";
 
-const W = "FLgaU65j8FQcpsQmunXvUWmaVonDjuc9B4DenSM5NeTX";
+const W = Keypair.generate().publicKey.toBase58(); // a throwaway address
 const rule = { name: "Pump mid caps", category: "pump-fun", ranks: [3, 8], count: 3, sort: "volume", feeBps: 50, creator: W };
 const members = Array.from({ length: 10 }, (_, i) => ({ id: "c" + i, symbol: "T" + i, name: "Tok" + i, price: 1, marketCap: 1000 - i * 10, volume24h: i * 100, change24h: i }));
 const mints = Object.fromEntries(members.map((m) => [m.id, "Mint" + m.id]));
@@ -59,4 +60,13 @@ test("resolve fills the basket, replacing tokens that cannot be sold or cost too
   assert.equal(out.complete, true);
   const short = await resolve({ ...rule, minVolume: 650 }, { members, mints, curve });
   assert.equal(short.complete, false);
+});
+
+test("the creator fee is charged on the way in and on the way out", () => {
+  assert.ok(Math.abs(totalLoss(0.02, 0) - 0.02) < 1e-12);
+  assert.ok(Math.abs(totalLoss(0.005, 100) - (1 - 0.99 * 0.995 * 0.99)) < 1e-12); // 0.5% market + 1% fee twice = about 2.48%
+  assert.ok(totalLoss(0.005, 100) > 0.0247 && totalLoss(0.005, 100) < 0.0249);
+  // the market allowance that makes the total equal the cap, and back again
+  for (const [cap, fee] of [[300, 50], [500, 100], [300, 0]]) assert.ok(Math.abs(totalLoss(marketCapForTotal(cap, fee) / 1e4, fee) - cap / 1e4) < 1e-12);
+  assert.ok(marketCapForTotal(150, 100) < 0); // two 1% fees already exceed a 1.5% limit
 });
