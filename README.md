@@ -45,6 +45,8 @@ AGENT_KEYPAIR_PATH=$PWD/.keys/agent.json node mcp/server.mjs
 
 [docs/agent-run-2026-12-13.md](docs/agent-run-2026-12-13.md) is the unedited record of an agent that was given only these tools: it previewed three rules with live data, picked one, published it on devnet and read it back.
 
+The "published by an agent" label on the page is the rule's own `via` field, written by whoever publishes. It says how the basket was published, and it is not proof.
+
 ### Checks with live data
 
 ```bash
@@ -105,7 +107,7 @@ All on 2026-12-13.
 | An agent on its own (`docs/agent-run-2026-12-13.md`) | previewed 3 rules, published one on devnet with its own wallet, confirmed it in the list |
 | Web page in a headless browser | list in 2.5 s; a 4-token basket priced in 23 s; create form previews and enables publishing only after a preview; phone width does not scroll sideways; light and dark themes; no console errors |
 | Web page, publish | with a stand-in wallet backed by a throwaway devnet key, the page published a basket on devnet and opened it (8th basket in the list) |
-| Web page, buy and sell | with a stand-in wallet whose "send" is a mainnet simulation, 5 buys of $20 each and the sells of the held tokens all simulate successfully |
+| Web page, buy and sell | with a stand-in wallet whose "send" is a mainnet simulation, 5 buys of $20 each and the sells of the held tokens all simulate successfully. The stand-in then answers with real, seconds-old signatures of other people's swaps: a confirmed one is shown as confirmed; one that failed on chain is shown as failed, a failed buy leaves the saved position and a failed sell returns to it; an unknown one is reported as not confirmed after a minute |
 
 The simulations use public exchange wallets as stand-ins for the buyer, the holder and the creator, with signature checks off. Nothing was signed or sent on mainnet.
 
@@ -132,6 +134,7 @@ test/        unit tests
 - A rule resolves to today's members. Holding a basket does not rebalance by itself: you sell your position and buy again.
 - Selling takes a position (the mints and amounts you bought), so other holdings of the same tokens are never sold. The page keeps the position in the browser's storage.
 - The creator fee applies only when the creator already has a USDC account; otherwise copies carry no fee, and the page says so.
+- Publishing from the page needs a little devnet SOL in the connected wallet, and the wallet is asked to sign a devnet transaction while it trades on mainnet. Some wallets warn about that.
 - The registry is on devnet for now, so publishing costs nothing real. Pointing `REGISTRY_RPC_URL` at mainnet moves it; a memo costs a fraction of a cent.
 - Copying a basket is buying volatile tokens. Nothing here is advice, and the creator fee is paid on every copy trade.
 

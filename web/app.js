@@ -181,16 +181,28 @@ function step(text, status) {
   return (s, cls) => { const st = document.querySelector(`#${id} .st`); if (!st) return; st.textContent = s; if (cls) st.className = "st " + cls; };
 }
 // After a send, watch the transaction without blocking the next step. onFail runs if it failed on chain.
-async function watch(signature, set, label, onFail) {
-  for (let i = 0; i < 20; i++) {
-    await new Promise((r) => setTimeout(r, 3000));
-    try {
-      const st = (await rpc(RPC_MAIN, "getSignatureStatuses", [[signature]])).value[0];
-      if (st?.err) { set(label + ": failed on chain", "down"); onFail?.(); return; }
-      if (st?.confirmationStatus === "confirmed" || st?.confirmationStatus === "finalized") { set(label + ": confirmed", "up"); return; }
-    } catch { /* keep waiting */ }
+// One poller asks about every pending signature in a single request, so a five-token basket does not flood the RPC.
+const pending = new Map();
+let polling = false;
+function watch(signature, set, label, onFail) {
+  pending.set(signature, { set, label, onFail, until: Date.now() + 75e3 });
+  if (!polling) poll();
+}
+async function poll() {
+  polling = true;
+  while (pending.size) {
+    await new Promise((r) => setTimeout(r, 4000));
+    const sigs = [...pending.keys()];
+    let statuses = [];
+    try { statuses = (await rpc(RPC_MAIN, "getSignatureStatuses", [sigs])).value; } catch { /* keep waiting */ }
+    sigs.forEach((sig, i) => {
+      const w = pending.get(sig), st = statuses[i];
+      if (st?.err) { w.set(w.label + ": failed on chain", "down"); w.onFail?.(); pending.delete(sig); }
+      else if (st?.confirmationStatus === "confirmed" || st?.confirmationStatus === "finalized") { w.set(w.label + ": confirmed", "up"); pending.delete(sig); }
+      else if (Date.now() > w.until) { w.set(w.label + ": not confirmed after a minute, check your wallet", "down"); pending.delete(sig); }
+    });
   }
-  set(label + ": not confirmed after a minute, check your wallet", "down");
+  polling = false;
 }
 function removeFromPosition(id, item) {
   const pos = getPosition(id), i = pos.findIndex((p) => p.mint === item.mint);
@@ -233,20 +245,24 @@ async function sell(b) {
   if (!prov || !state.wallet || state.busy) return;
   state.busy = true; renderDetail();
   try {
-    const left = [];
+    // Each item leaves the saved position at the moment it is sent (or found to be gone), and comes back only if the sale fails on chain.
     for (const item of getPosition(b.id)) {
       const set = step(`${item.symbol}: sell the position`, "building…");
       const plan = await buildSellTransactions(b.rule, [item], state.wallet, RPC_MAIN);
       const s = plan.steps[0];
-      if (!s.transaction) { set(s.status === "nothing held" ? "nothing held" : "skipped: " + s.status, "down"); if (s.status !== "nothing held") left.push(item); continue; }
+      if (!s.transaction) {
+        if (s.status === "nothing held") { removeFromPosition(b.id, item); set("nothing held", "down"); } else set("skipped: " + s.status, "down");
+        continue;
+      }
       set("approve in your wallet…");
       try {
         const { signature } = await prov.signAndSendTransaction(solanaWeb3.VersionedTransaction.deserialize(b64(s.transaction)));
-        set(`sent ${short(signature)}, about ${usd(s.receiveUsd, 2)}`, "up");
-        watch(signature, set, `sent ${short(signature)}, about ${usd(s.receiveUsd, 2)}`, () => addToPosition(b.id, item));
-      } catch (e) { set("not sent: " + (e.message || "rejected"), "down"); left.push(item); }
+        removeFromPosition(b.id, item);
+        const label = `sent ${short(signature)}, about ${usd(s.receiveUsd, 2)}`;
+        set(label, "up");
+        watch(signature, set, label, () => addToPosition(b.id, item));
+      } catch (e) { set("not sent: " + (e.message || "rejected"), "down"); }
     }
-    localStorage.setItem(posKey(b.id), JSON.stringify(left));
   } catch (e) { alertLine("Selling stopped: " + (e.message || e)); }
   finally { state.busy = false; const keep = $("steps").innerHTML; renderDetail(); $("steps").innerHTML = keep; }
 }
