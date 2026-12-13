@@ -6,7 +6,7 @@ import { Connection, Keypair, LAMPORTS_PER_SOL, Transaction } from "@solana/web3
 const local = process.argv[2];
 if (!/127\.0\.0\.1|localhost/.test(local || "")) throw new Error("pass a local validator URL");
 const client = new Client({ name: "smoke", version: "0" });
-await client.connect(new StdioClientTransport({ command: "node", args: ["mcp/server.mjs"], env: { ...process.env, SOLANA_RPC_URL: local } }));
+await client.connect(new StdioClientTransport({ command: "node", args: ["mcp/server.mjs"], env: { ...process.env, SOLANA_RPC_URL: local, REGISTRY_RPC_URL: local } }));
 const call = async (name, args = {}) => { const r = await client.callTool({ name, arguments: args }); const t = r.content[0].text; if (r.isError) throw new Error(name + ": " + t); return JSON.parse(t); };
 console.log("tools:", (await client.listTools()).tools.map((t) => t.name).join(", "));
 const agent = Keypair.generate();

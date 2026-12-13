@@ -49,7 +49,7 @@ server.registerTool("preview_rule", {
 server.registerTool("publish_basket", {
   description: "Build the unsigned Solana transaction that publishes a basket rule. Nothing is sent: sign it with the creator wallet and send it. The transaction signature becomes the basket id.",
   inputSchema: ruleShape,
-}, (rule) => reply(() => api.publish(rule)));
+}, (rule) => reply(() => api.publish({ ...rule, via: "mcp" })));
 
 server.registerTool("buy_basket", {
   description: "Build unsigned Jupiter swap transactions that buy a basket with USDC from the given wallet, split equally, one transaction per token. Tokens go to that wallet; nothing is pooled. Includes the creator fee when the creator has a USDC account.",

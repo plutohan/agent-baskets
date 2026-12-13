@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Keypair } from "@solana/web3.js";
-import { validateRule, encodeRule, decodeRule, selectCandidates, fitLine, basketCost, maxSizeForCost, totalLoss, marketCapForTotal, resolve } from "../lib/basket.mjs";
+import { describeRule, validateRule, encodeRule, decodeRule, selectCandidates, fitLine, basketCost, maxSizeForCost, totalLoss, marketCapForTotal, resolve } from "../lib/basket.mjs";
 
 const W = Keypair.generate().publicKey.toBase58(); // a throwaway address
 const rule = { name: "Pump mid caps", category: "pump-fun", ranks: [3, 8], count: 3, sort: "volume", feeBps: 50, creator: W };
@@ -69,4 +69,18 @@ test("the creator fee is charged on the way in and on the way out", () => {
   // the market allowance that makes the total equal the cap, and back again
   for (const [cap, fee] of [[300, 50], [500, 100], [300, 0]]) assert.ok(Math.abs(totalLoss(marketCapForTotal(cap, fee) / 1e4, fee) - cap / 1e4) < 1e-12);
   assert.ok(marketCapForTotal(150, 100) < 0); // two 1% fees already exceed a 1.5% limit
+});
+
+test("the registry address is the SHA-256 of its label", async () => {
+  const { createHash } = await import("node:crypto");
+  const { PublicKey } = await import("@solana/web3.js");
+  const { REGISTRY_ADDRESS } = await import("../lib/registry.mjs");
+  assert.equal(new PublicKey(createHash("sha256").update("agent-baskets registry v0").digest()).toBase58(), REGISTRY_ADDRESS);
+});
+
+test("the optional via label round-trips, and the rule reads as a sentence", () => {
+  assert.deepEqual(decodeRule(encodeRule({ ...rule, via: "mcp" })), { ...rule, via: "mcp" });
+  assert.throws(() => validateRule({ ...rule, via: "Not OK" }), /via/);
+  assert.equal(describeRule({ ...rule, minVolume: 500000, maxCostBps: 300 }),
+    'The 3 most traded in the last 24 hours among ranks 3 to 8 of CoinGecko\'s "pump-fun" category on Solana, with at least $500,000 traded in 24 hours, leaving out any token that loses more than 3% when $100 is bought and sold straight back.');
 });

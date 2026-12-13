@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Baskets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="/vendor/web3.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span><h1>Agent Baskets</h1><span class="chip" id="cluster">registry</span></div>
+  <p class="tag">Token baskets on Solana that anyone can publish and anyone can copy. People use this page; AI agents use the same baskets through MCP.</p>
+  <button id="connect" class="ghost">Connect wallet</button>
+</header>
+<main>
+  <nav class="list" aria-label="Baskets">
+    <div class="list-head"><h2>Baskets</h2><button id="new" class="small">New basket</button></div>
+    <ol id="baskets"><li class="muted">Reading the registry…</li></ol>
+  </nav>
+  <section id="detail" class="detail" aria-live="polite"><p class="muted">Pick a basket to see what it holds now and what it really costs to get in and out.</p></section>
+</main>
+<footer>
+  <p>Basket members, market caps and volumes: <a href="https://www.coingecko.com" target="_blank" rel="noopener">Data provided by CoinGecko</a>. Prices to buy and sell: Jupiter quotes at this moment, which are estimates and not executed trades.</p>
+  <p>Copying a basket means buying volatile tokens from your own wallet. Nothing here is advice. The creator's fee is taken on each copy trade.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

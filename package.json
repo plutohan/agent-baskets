@@ -5,7 +5,9 @@
   "type": "module",
   "description": "Rule-based token baskets on Solana that people and AI agents can create, read and copy, priced at what you can really sell for.",
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "web": "node server.mjs",
+    "mcp": "node mcp/server.mjs"
   },
   "engines": {
     "node": ">=20"
