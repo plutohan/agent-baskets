@@ -118,8 +118,8 @@ Not checked yet: a transaction signed by a real wallet extension (Phantom, Solfl
 ```
 lib/         rule logic, pricing, registry, copy trades (runs in Node and in the browser)
 web/         the page
-server.mjs   local server: static files plus three pass-through routes
-server/      those routes (CoinGecko, mainnet RPC reads, registry RPC), with allow-lists
+server.mjs   local server: static files plus the routes in server/
+server/      those routes (CoinGecko, mainnet RPC reads, registry RPC) with allow-lists, plus the basket list and the Solana mint map
 api/         the same routes as serverless functions; vercel.json wires them
 mcp/         MCP server
 scripts/     checks, measurements, devnet seeding

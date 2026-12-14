@@ -5,7 +5,31 @@ const MAINNET = () => process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.so
 const REGISTRY = () => process.env.REGISTRY_RPC_URL || "https://api.devnet.solana.com";
 const READS = ["getAccountInfo", "getBalance", "getTokenAccountsByOwner", "getTokenAccountBalance", "getLatestBlockhash", "getSignaturesForAddress", "getTransaction", "getSignatureStatuses"];
 const ALLOWED = { mainnet: new Set(READS), registry: new Set([...READS, "sendTransaction"]) };
+import { listBaskets } from "../lib/registry.mjs";
 const cgCache = new Map(), rpcCache = new Map();
+let mintsCache = null, basketsCache = null;
+
+/** Seconds a shared cache (a CDN in front of the functions) may keep a 200 answer for this CoinGecko path. */
+export const cgMaxAge = (path) => (path.startsWith("/solana-mints") || path.startsWith("/coins/list") ? 6 * 3600 : 120);
+
+/** { CoinGecko coin id: Solana mint } for every coin that exists on Solana, as JSON text. */
+async function solanaMints() {
+  if (mintsCache && Date.now() - mintsCache.at < 12 * 3600e3) return { status: 200, body: mintsCache.body };
+  const r = await coingecko("/coins/list?include_platform=true");
+  if (r.status !== 200) return r;
+  const map = {};
+  for (const c of JSON.parse(r.body)) if (c.platforms && c.platforms.solana) map[c.id] = c.platforms.solana;
+  mintsCache = { at: Date.now(), body: JSON.stringify(map) };
+  return { status: 200, body: mintsCache.body };
+}
+
+/** The basket list, read once on the server so a page load is one request and not one per basket. */
+export async function baskets() {
+  if (basketsCache && Date.now() - basketsCache.at < 10e3) return { status: 200, body: basketsCache.body };
+  const list = await listBaskets(REGISTRY());
+  basketsCache = { at: Date.now(), body: JSON.stringify(list) };
+  return { status: 200, body: basketsCache.body };
+}
 
 export function config() {
   const r = REGISTRY();
@@ -15,6 +39,7 @@ export const registryLabel = () => REGISTRY().replace(/\/\/[^/]*@/, "//");
 
 /** path like "/coins/markets?vs_currency=usd&category=pump-fun". Returns { status, body } with body as text. */
 export async function coingecko(path) {
+  if (path === "/solana-mints") return solanaMints();
   if (!/^\/coins\/(markets|list|categories)(\?|$)/.test(path)) return { status: 403, body: '{"error":"route not allowed"}' };
   const ttl = path.startsWith("/coins/list") ? 12 * 3600e3 : 120e3;
   const hit = cgCache.get(path);

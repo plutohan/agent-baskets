@@ -4,7 +4,7 @@ import { validateRule, describeRule, resolve, selectCandidates, basketCost, maxS
 import { listBaskets, publishTransaction, latestBlockhash, rpc } from "/lib/registry.mjs";
 import { buyStep, buildSellTransactions, creatorFeeAccount } from "/lib/copy.mjs";
 
-configure({ cgBase: "/cg" });
+configure({ cgBase: "/cg", mintsUrl: "/cg/solana-mints" });
 const RPC_MAIN = "/rpc/mainnet", RPC_REG = "/rpc/registry";
 const NOBODY = "11111111111111111111111111111111"; // stands in for the creator while previewing without a wallet
 const CATEGORIES = [["pump-fun", "pump.fun"], ["solana-meme-coins", "Solana meme coins"], ["letsbonk-fun-ecosystem", "LetsBonk.fun"]];
@@ -326,7 +326,7 @@ function renderCreate() {
       const signed = await prov.signTransaction(tx);
       const sig = await rpc(RPC_REG, "sendTransaction", [btoa(String.fromCharCode(...signed.serialize())), { encoding: "base64" }]);
       alertLine("Published. Waiting for the registry to show it…", false);
-      for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 2500)); await loadList(); if (state.baskets.some((b) => b.id === sig)) break; }
+      for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 2500)); await loadList(true); if (state.baskets.some((b) => b.id === sig)) break; }
       select(sig);
     } catch (e) { alertLine("Publishing failed: " + (e.message || e)); }
   });
@@ -340,8 +340,14 @@ function select(id) {
   state.selected = id; renderList(); renderDetail(); price(b);
   location.hash = "b-" + id.slice(0, 12);
 }
-async function loadList() {
-  try { state.baskets = await listBaskets(RPC_REG); renderList(); }
+// The server keeps the list for a few seconds. After publishing, fresh = true reads the chain directly.
+async function loadList(fresh = false) {
+  try {
+    let list = null;
+    if (!fresh) { try { const r = await fetch("/registry.json"); if (r.ok) list = await r.json(); } catch { /* fall back to the chain */ } }
+    state.baskets = Array.isArray(list) ? list : await listBaskets(RPC_REG);
+    renderList();
+  }
   catch (e) { $("baskets").innerHTML = `<li class="muted">Could not read the registry: ${esc(e.message || e)}</li>`; }
 }
 $("baskets").addEventListener("click", (e) => { const btn = e.target.closest("button[data-id]"); if (btn) select(btn.dataset.id); });

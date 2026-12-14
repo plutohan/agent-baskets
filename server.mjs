@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import { coingecko, rpc, config, registryLabel } from "./server/routes.mjs";
+import { coingecko, rpc, baskets, config, registryLabel } from "./server/routes.mjs";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PORT = Number(process.env.PORT || 8790);
@@ -28,6 +28,7 @@ createServer(async (req, res) => {
       return send(res, r.status, r.body);
     }
     if (url.pathname === "/config.json") return send(res, 200, JSON.stringify(config()));
+    if (url.pathname === "/registry.json") { const r = await baskets(); return send(res, r.status, r.body); }
     if (req.method !== "GET") return send(res, 405, '{"error":"method not allowed"}');
     for (const [prefix, dir] of STATIC) {
       if (!url.pathname.startsWith(prefix)) continue;
