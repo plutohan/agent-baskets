@@ -14,7 +14,9 @@ Token baskets on Solana that **anyone can publish and anyone can copy**, where "
 |---|---|
 | ![](docs/screenshots/2-deep-tail.png) | ![](docs/screenshots/3-create.png) |
 
-Status on 2026-12-13: the web page, the registry, copy trades and the MCP server work and are checked as listed under "What has been checked". Baskets are published on **Solana devnet** by default (eight are there now, one of them published by an AI agent on its own). Prices and trades use **Solana mainnet**. No transaction has been signed on mainnet yet.
+**Live: https://agent-baskets.vercel.app**
+
+Status on 2026-12-15: the web page, the registry, copy trades and the MCP server work and are checked as listed under "What has been checked". Baskets are published on **Solana devnet** by default (eight are there now, one of them published by an AI agent on its own). Prices and trades use **Solana mainnet**. No transaction has been signed on mainnet yet.
 
 ## Run it
 
@@ -94,7 +96,7 @@ Data provided by [CoinGecko](https://www.coingecko.com).
 
 ## What has been checked
 
-All on 2026-12-13.
+On 2026-12-13, except the hosted rows (2026-12-15).
 
 | Check | Result |
 |---|---|
@@ -109,9 +111,12 @@ All on 2026-12-13.
 | Web page, publish | with a stand-in wallet backed by a throwaway devnet key, the page published a basket on devnet and opened it (8th basket in the list) |
 | Web page, buy and sell | with a stand-in wallet whose "send" is a mainnet simulation, 5 buys of $20 each and the sells of the held tokens all simulate successfully. The stand-in then answers with real, seconds-old signatures of other people's swaps: a confirmed one is shown as confirmed; one that failed on chain is shown as failed, a failed buy leaves the saved position and a failed sell returns to it; an unknown one is reported as not confirmed after a minute |
 
+| Hosted functions (`npm run check:functions`) | the four handlers load on Node 20.18, 22.14 and 24.16 with `require()` of ES modules off, and their live calls pass; the commit before the `uuid` pin fails the same check with `ERR_REQUIRE_ESM` |
+| Hosted site | `/config.json`, `/registry.json` (8 baskets), `/rpc/registry`, `/cg/coins/markets` and `/cg/solana-mints` answer 200; a route and an RPC method outside the allow-lists answer 403. In a headless browser the list appears in 2.0 s, a basket is priced in 23 s, and 5 buys built on the hosted page succeed in mainnet simulation with a stand-in wallet; no console errors |
+
 The simulations use public exchange wallets as stand-ins for the buyer, the holder and the creator, with signature checks off. Nothing was signed or sent on mainnet.
 
-Not checked yet: a transaction signed by a real wallet extension (Phantom, Solflare) on the page; a signed trade on mainnet; the hosted (serverless) form of the routes behind a real deployment.
+Not checked yet: a transaction signed by a real wallet extension (Phantom, Solflare) on the page; a signed trade on mainnet. The hosted site runs without a keyed RPC endpoint or a CoinGecko key, so it depends on public rate limits.
 
 ## Layout
 
