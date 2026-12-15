@@ -18,7 +18,7 @@ Status on 2026-12-13: the web page, the registry, copy trades and the MCP server
 
 ## Run it
 
-Node 20 or newer.
+Node 22 (the version pinned in `engines`, and the runtime of the hosted functions). Node 20 and 24 pass the same checks; npm prints an engine warning there.
 
 ```bash
 npm install
@@ -54,7 +54,7 @@ node scripts/simulate-copy.mjs pump-fun 60        # builds real publish, buy and
 node scripts/mcp-devnet-check.mjs                 # an agent's buy and sell through MCP, each transaction simulated on mainnet
 node scripts/measure.mjs pump-fun data/m.json     # cost by size for a 10-token basket (about 2 minutes)
 node scripts/measure-tail.mjs pump-fun 150 250 5  # the size limit on small tokens against direct quotes
-node scripts/check-functions.mjs                  # the serverless route handlers in api/
+npm run check:functions                           # the serverless handlers in api/, loaded as the host loads them (require() of ES modules off)
 ```
 
 With a local validator (`solana-test-validator`) running:
@@ -125,6 +125,10 @@ mcp/         MCP server
 scripts/     checks, measurements, devnet seeding
 test/        unit tests
 ```
+
+## A note on dependencies
+
+`package.json` pins `uuid` for `rpc-websockets` (a dependency of `@solana/web3.js`) to 11.x through `overrides`. `rpc-websockets` 9.3.9 asks for `uuid` 14, which is ESM-only, and loads it with `require()` from its CommonJS build. On a runtime where `require()` cannot load an ES module, every function that imports `@solana/web3.js` then fails to start with `ERR_REQUIRE_ESM`. `uuid` 11 still ships CommonJS.
 
 ## Limits
 

@@ -8,14 +8,20 @@
     "test": "node --test test/*.test.mjs",
     "web": "node server.mjs",
     "mcp": "node mcp/server.mjs",
-    "build:static": "rm -rf public && mkdir -p public/vendor && cp -R web/. public/ && cp -R lib public/lib && cp node_modules/@solana/web3.js/lib/index.iife.min.js public/vendor/web3.js"
+    "build:static": "rm -rf public && mkdir -p public/vendor && cp -R web/. public/ && cp -R lib public/lib && cp node_modules/@solana/web3.js/lib/index.iife.min.js public/vendor/web3.js",
+    "check:functions": "node --no-experimental-require-module scripts/check-functions.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@solana/web3.js": "^1.99.0",
     "zod": "^4.6.7"
+  },
+  "overrides": {
+    "rpc-websockets": {
+      "uuid": "^11.1.1"
+    }
   }
 }
