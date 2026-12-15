@@ -14,7 +14,7 @@ Token baskets on Solana that **anyone can publish and anyone can copy**, where "
 |---|---|
 | ![](docs/screenshots/2-deep-tail.png) | ![](docs/screenshots/3-create.png) |
 
-**Live: https://agent-baskets.vercel.app**
+**Live: https://agent-baskets.vercel.app** · [demo video (2 min 42 s)](https://agent-baskets.vercel.app/demo.html)
 
 Status on 2026-12-15: the web page, the registry, copy trades and the MCP server work and are checked as listed under "What has been checked". Baskets are published on **Solana devnet** by default (eight are there now, one of them published by an AI agent on its own). Prices and trades use **Solana mainnet**. No transaction has been signed on mainnet yet.
 
